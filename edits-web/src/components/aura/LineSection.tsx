@@ -15,14 +15,33 @@ export function LineSection({
   onChange: (line: string) => void;
 }) {
   const [own, setOwn] = useState("");
+  const [search, setSearch] = useState("");
+  const query = search.trim().toLowerCase();
+  const matchingLines = lines.filter((entry) => entry.aura_text.toLowerCase().includes(query));
 
   return (
     <>
       <p className="hint">Pick a line. It goes at the top of the card.</p>
 
+      {lines.length > 0 && (
+        <div className="srch">
+          <input
+            type="search"
+            value={search}
+            placeholder="Search edit lines"
+            aria-label="Search edit lines"
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </div>
+      )}
+
       <div className="lines">
-        {lines.length ? null : <div className="empty-note">No lines in the bank yet.</div>}
-        {lines.map((entry) => (
+        {matchingLines.length === 0 && (
+          <p className="empty-note">
+            {lines.length === 0 ? "No lines in the bank yet." : "No matching edit lines."}
+          </p>
+        )}
+        {matchingLines.map((entry) => (
           <button
             key={entry.id}
             type="button"

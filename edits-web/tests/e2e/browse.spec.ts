@@ -24,17 +24,25 @@ test("existing-user login lands on today's editable card", async ({ page }) => {
   await expect(page.getByText("I fw this")).toHaveCount(0);
 });
 
-test("changing the line updates the card", async ({ page }) => {
+test("searching and changing the line updates the card", async ({ page }) => {
   await page.goto("/");
   await openVibe(page, "The line");
 
   // Every line in the bank is offered, nothing else.
   await expect(page.locator(".lineopt")).toHaveCount(6);
 
-  const option = page.locator(".lineopt").filter({ hasText: "overdressed for a tuesday." });
-  await option.click();
+  const search = page.getByRole("searchbox", { name: "Search edit lines" });
+  await search.fill("no fixture line matches this");
+  await expect(page.getByText("No matching edit lines.")).toBeVisible();
+  await expect(page.locator(".lineopt")).toHaveCount(0);
+
+  await search.fill("  TUESDAY  ");
+  await expect(page.locator(".lineopt")).toHaveCount(1);
+  await page.getByRole("button", { name: "overdressed for a tuesday." }).click();
   await expect(page.locator(".phone .quote")).toHaveText("overdressed for a tuesday.");
 
+  await search.clear();
+  await expect(page.locator(".lineopt")).toHaveCount(6);
   await page.getByLabel("Write your own line").fill("Dressed for the group chat");
   await expect(page.locator(".phone .quote")).toHaveText("Dressed for the group chat");
 });

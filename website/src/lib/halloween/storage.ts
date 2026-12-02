@@ -48,3 +48,8 @@ export function markOpenerSeen() {
     // Private mode: the board just plays again next load.
   }
 }
+
+/* Likes are remembered on this device only; the backend does not count them yet. */
+const LIKES_KEY = 'halloween:liked'
+export const loadLikes = () => read<string[]>(LIKES_KEY, [])
+export const saveLikes = (ids: string[]) => write(LIKES_KEY, ids)

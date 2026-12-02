@@ -14,7 +14,7 @@ import {
   HalloweenUploadResponse,
 } from '@/types/halloween-api'
 import { AllIcon, CheckIcon, ChevronDownIcon, GlassIcon, PlusIcon } from './icons'
-import { Lightbox } from './Lightbox'
+import { EditSheet } from './EditSheet'
 import { BoardOpener, revealDuration, revealIndex } from './BoardOpener'
 import { OtherSpotsFeed } from './OtherSpotsFeed'
 import { PendingCard, PhotoCard, toneOf } from './PhotoCard'
@@ -709,9 +709,10 @@ export function HalloweenFeed({
       )}
 
       {lightboxPhoto && (
-        <Lightbox
+        <EditSheet
           photo={lightboxPhoto}
-          spotName={locationBySlug.get(lightboxPhoto.location_slug)?.name ?? 'somewhere'}
+          spotName={locationBySlug.get(lightboxPhoto.location_slug)?.name ?? ALL_LABEL}
+          weather={weather}
           onClose={() => setLightboxPhoto(null)}
         />
       )}

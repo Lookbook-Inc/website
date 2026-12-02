@@ -204,7 +204,7 @@
   background: var(--card);
   border-radius: var(--r-img);
   overflow: hidden;
-  cursor: zoom-in;
+  cursor: pointer;
 }
 .cardPhoto img { width: 100%; height: auto; display: block; transition: transform .5s var(--ease); }
 .cardPhoto:hover img { transform: scale(1.02); }
@@ -538,32 +538,146 @@
 .primary:not(:disabled):active { transform: scale(.98); }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* ───────────── Lightbox ───────────── */
-.lightbox {
+/* ───────────── Edit view: a photo opened from the feed ───────────── */
+.edit {
   position: fixed; inset: 0; z-index: 60;
-  display: grid; place-items: center;
-  padding: 60px 16px 30px;
-  background: rgba(0, 0, 0, .92);
-  animation: fade .2s var(--ease);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--black);
+  animation: editIn .28s var(--ease);
 }
-.lightboxFig { margin: 0; max-width: 560px; width: 100%; }
-.lightboxFig img {
-  width: 100%; height: auto;
-  max-height: 76dvh;
-  object-fit: contain;
+@keyframes editIn { from { opacity: 0; transform: translateY(24px); } }
+.editIn {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: calc(18px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom));
+}
+.editBar { position: relative; height: 44px; }
+.editClose {
+  position: absolute; left: 0;
+  width: 40px; height: 40px;
+  display: grid; place-items: center;
+  padding: 0; border: 0; background: none;
+}
+.editClose svg { width: 26px; height: 26px; }
+
+.editCard {
+  margin-top: 14px;
+  padding: 18px 16px 22px;
+  border-radius: 30px;
+  background: var(--cream);
+  border: 1px solid var(--line);
+  box-shadow: 0 18px 40px -22px rgba(0, 0, 0, .8);
+}
+.editTop {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: start;
+  gap: 8px;
+  padding: 0 4px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: .06em;
+  line-height: 1.25;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.editTopRight { text-align: right; }
+.editKicker { padding-top: 6px; color: var(--accent); font-weight: 600; font-size: 12.5px; text-align: center; }
+.editName {
+  margin: 10px 0 18px;
+  text-align: center;
+  font-family: var(--font-instrument-serif), var(--serif);
+  font-weight: 400;
+  font-size: clamp(36px, 10.5vw, 46px);
+  line-height: 1;
+  letter-spacing: -.01em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.editPhoto { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 34px; background: #111; }
+.editSong {
+  margin: 18px 0 0;
+  text-align: center;
+  font-style: italic;
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.editNote { font-style: normal; margin-right: 4px; color: var(--accent); }
+.editBy { font-weight: 500; color: var(--muted); }
+.editSwatches { display: flex; justify-content: center; gap: 10px; min-height: 34px; margin-top: 10px; }
+.editSwatches i { width: 34px; height: 34px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
+
+.editActions {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin-top: 8px;
+  padding: 18px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.editHeart, .editShare { display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; font-size: 19px; font-weight: 500; }
+.editHeart svg { width: 30px; height: 30px; transition: transform .2s var(--ease); }
+.editHeartOn svg { color: var(--accent); transform: scale(1.1); }
+.editHeartOn svg path { fill: currentColor; }
+.editShare svg { width: 28px; height: 28px; }
+.editShare span { font-size: 14px; color: var(--ink-soft); }
+.editSeeIn {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 56px;
+  padding: 0 26px;
+  border-radius: 16px;
+  background: var(--accent);
+  color: var(--on-light);
+  font-size: 19px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.editSeeIn svg { width: 18px; height: 18px; }
+
+.editPromo {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 26px -4px 0;
+  padding: 22px 18px;
   border-radius: 20px;
+  background: var(--pill);
 }
-.lightboxFig figcaption { margin-top: 14px; color: #d9d2c8; font-size: 15px; text-align: center; }
-.lightboxFig figcaption b { font-family: var(--serif); font-weight: 400; font-size: 20px; color: #fff; }
-.lightboxClose {
-  position: absolute;
-  top: calc(14px + env(safe-area-inset-top)); right: 14px;
-  width: 44px; height: 44px;
-  display: grid; place-items: center;
-  border: 0; border-radius: 50%;
-  background: var(--pill); color: #fff;
+.editAppIcon { flex: none; width: 76px; height: 76px; border-radius: 16px; box-shadow: 0 6px 16px -8px rgba(0, 0, 0, .6); }
+.editPromoText { flex: 1; min-width: 0; }
+.editPromoText b { display: block; font-size: 17px; font-weight: 500; line-height: 1.3; }
+.editPromoText span { display: block; margin-top: 6px; font-size: 13.5px; line-height: 1.4; color: var(--ink-soft); }
+.editDownload {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--black);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
 }
-.lightboxClose svg { width: 20px; height: 20px; }
+.editDownload svg { width: 26px; height: 26px; }
+
+@media (max-width: 380px) {
+  .editActions { gap: 16px; }
+  .editSeeIn { padding: 0 18px; font-size: 17px; }
+  .editPromo { flex-wrap: wrap; }
+  .editDownload { width: 100%; grid-auto-flow: column; justify-content: center; align-items: center; }
+}
 
 /* ───────────── Toast ───────────── */
 .toast {

@@ -45,7 +45,11 @@ Fashion Wrapped Supabase project; this page just calls its `/halloween` endpoint
 - **Undo.** The bar offers Undo for six seconds after posting.
 - **See new photos arrive.** The feed checks for new photos every 20 seconds. If the visitor
   is at the top they appear straight away; otherwise a "N new photos" pill appears.
-- **Open a photo.** Tapping a card opens the full-size image in a lightbox.
+- **Open a photo.** Tapping a card opens it as an "edit": the date it was posted, the spot, San
+  Francisco's weather, the poster's name, the photo, a song, and four colours read from the
+  photo. Below are a like button, share, and links to the app. The song is a placeholder picked
+  from the photo's id (`src/lib/halloween/songs.ts`), and likes are remembered on the device
+  only; the backend stores neither.
 - **Delete their own photo.** A trash button appears only on photos posted from this device.
 
 ## QR codes and locations
@@ -104,7 +108,7 @@ we add a thumbnail rendition. Errors are read from FastAPI's `detail`.
 | `.../_components/BoardOpener.tsx` | The opening departure board and the page fade's timing |
 | `.../_components/UploadSheet.tsx` | The "check your card" screen |
 | `.../_components/usePhotoPost.ts` | Posts in the background, with retries, cancel and status |
-| `.../_components/PhotoCard.tsx`, `Lightbox.tsx`, `icons.tsx` | Card, full-size view, icons |
+| `.../_components/PhotoCard.tsx`, `EditSheet.tsx`, `icons.tsx` | Card, the opened photo's edit view, icons |
 | `.../_components/halloween.module.css` | All styling for the page |
 | `src/lib/api/halloween.ts` | The four backend calls and error messages |
 | `src/lib/halloween/image.ts` | Resizes to JPEG in the browser and converts HEIC |

@@ -5,7 +5,7 @@ export type CardKind = "day" | "night";
 
 /**
  * Where a piece sits on the card relative to its slot: a fractional offset from
- * dragging, a size multiplier from the corner handles or the size sliders, and
+ * dragging, a size multiplier from the corner handles, and
  * a layer (1 = back) once the member reorders pieces from the layer menu.
  */
 export type Placement = { fx: number; fy: number; s?: number; z?: number };

@@ -120,6 +120,7 @@ export function CardPreview({
                 items={items}
                 layout={card.layout}
                 blob={card.blob}
+                blobSeed={card.kind}
                 blobSize={card.blobSize}
                 onLayoutChange={onLayoutChange}
                 interactive={Boolean(onLayoutChange)}
@@ -151,7 +152,7 @@ export function CardPreview({
                     </span>
                     <span style={{ minWidth: 0 }}>
                       <span className="t1">{card.song?.song_title ?? "No song yet"}</span>
-                      <span className="t2">{card.song?.artist_display ?? ""}</span>
+                      <span className="t2 wrap">{card.song?.artist_display ?? ""}</span>
                     </span>
                   </div>
                 </div>
@@ -165,7 +166,6 @@ export function CardPreview({
                     </span>
                     <span style={{ minWidth: 0 }}>
                       <span className="t1">{card.place?.place_name ?? "No place yet"}</span>
-                      <span className="t2">{card.place?.geography_display ?? ""}</span>
                     </span>
                   </div>
                 </div>

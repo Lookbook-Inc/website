@@ -1,4 +1,12 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+
+/** Open a Vibe section, leaving it open if it already is (one is open by default). */
+async function openVibe(page: Page, title: string) {
+  await page.getByRole("tab", { name: "Vibe", exact: true }).click();
+  const header = page.locator(".sec-h").filter({ hasText: title });
+  if ((await header.getAttribute("aria-expanded")) !== "true") await header.click();
+}
 
 test("existing-user login lands on today's editable card", async ({ page }) => {
   await page.goto("/login");
@@ -16,49 +24,44 @@ test("existing-user login lands on today's editable card", async ({ page }) => {
   await expect(page.getByText("I fw this")).toHaveCount(0);
 });
 
-test("changing the line updates the card", async ({ page }) => {
+test("searching and changing the line updates the card", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("tab", { name: "Line", exact: true }).click();
+  await openVibe(page, "The line");
 
   // Every line in the bank is offered, nothing else.
   await expect(page.locator(".lineopt")).toHaveCount(6);
 
-  const option = page.locator(".lineopt").filter({ hasText: "overdressed for a tuesday." });
-  await option.click();
+  const search = page.getByRole("searchbox", { name: "Search edit lines" });
+  await search.fill("no fixture line matches this");
+  await expect(page.getByText("No matching edit lines.")).toBeVisible();
+  await expect(page.locator(".lineopt")).toHaveCount(0);
+
+  await search.fill("  TUESDAY  ");
+  await expect(page.locator(".lineopt")).toHaveCount(1);
+  await page.getByRole("button", { name: "overdressed for a tuesday." }).click();
   await expect(page.locator(".phone .quote")).toHaveText("overdressed for a tuesday.");
 
+  await search.clear();
+  await expect(page.locator(".lineopt")).toHaveCount(6);
   await page.getByLabel("Write your own line").fill("Dressed for the group chat");
-  await page.getByRole("button", { name: "Use it" }).first().click();
   await expect(page.locator(".phone .quote")).toHaveText("Dressed for the group chat");
 });
 
-test("the picker adds and removes pieces, capped at six", async ({ page }) => {
+test("the wardrobe in Outfit adds and removes pieces straight away", async ({ page }) => {
   await page.goto("/");
   const chosen = page.locator(".collage .pc");
+  const wardrobe = page.locator(".wardrobe");
+  await expect(wardrobe.getByText(/of 6 pieces on the card/)).toBeVisible();
   const before = await chosen.count();
 
-  await page.getByRole("button", { name: "Add clothing items" }).click();
-  const sheet = page.getByRole("dialog", { name: "Add clothing items" });
-  await expect(sheet).toBeVisible();
-  await expect(sheet.getByText(/of 6 pieces selected/)).toBeVisible();
-
-  // Deselect the first selected piece, then commit.
-  await sheet.locator(".item.sel").first().click();
-  await sheet.getByRole("button", { name: "Put on the card" }).click();
-  await expect(sheet).toBeHidden();
-  await expect(chosen).toHaveCount(before - 1);
+  // Retried: a click that lands before hydration does nothing.
+  await expect(async () => {
+    await wardrobe.locator(".item.sel").first().click();
+    await expect(chosen).toHaveCount(before - 1, { timeout: 1_000 });
+  }).toPass();
 });
 
-test("Escape closes the picker", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Add clothing items" }).click();
-  const sheet = page.getByRole("dialog", { name: "Add clothing items" });
-  await expect(sheet).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(sheet).toBeHidden();
-});
-
-test("Library and picker reuse the wardrobe loaded with the editor", async ({ page }) => {
+test("Library and the Outfit wardrobe reuse the wardrobe loaded with the editor", async ({ page }) => {
   const wardrobeRequests: string[] = [];
   page.on("request", (request) => {
     const url = new URL(request.url());
@@ -77,14 +80,13 @@ test("Library and picker reuse the wardrobe loaded with the editor", async ({ pa
   const requestCountAfterSearch = wardrobeRequests.length;
 
   await page.getByRole("button", { name: "Edit card" }).click();
-  await page.getByRole("button", { name: "Add clothing items" }).click();
-  await expect(page.getByRole("dialog", { name: "Add clothing items" })).toBeVisible();
+  await expect(page.locator(".wardrobe .item").first()).toBeVisible();
   expect(wardrobeRequests).toHaveLength(requestCountAfterSearch);
 });
 
 test("the palette names come off the pieces on the card", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("tab", { name: "Palette", exact: true }).click();
+  await openVibe(page, "The palette");
   await expect(page.locator(".swrow i")).toHaveCount(5);
 
   const name = page.locator(".nameopt").first();
@@ -96,7 +98,7 @@ test("the palette names come off the pieces on the card", async ({ page }) => {
 test("song bank and place search filter and apply to the card", async ({ page }) => {
   await page.goto("/");
 
-  await page.getByRole("tab", { name: "Song", exact: true }).click();
+  await openVibe(page, "Your soundtrack");
   // The whole song bank is listed, in curated order.
   await expect(page.locator(".ritem")).toHaveCount(5);
   await expect(page.locator(".ritem").first()).toContainText("Wildflower");
@@ -106,7 +108,7 @@ test("song bank and place search filter and apply to the card", async ({ page })
   await expect(page.locator(".duo .col").first().locator(".t1")).toHaveText("Cranes in the Sky");
   await expect(page.locator(".duo .col").first().locator(".t2")).toHaveText("Solange");
 
-  await page.getByRole("tab", { name: "Place", exact: true }).click();
+  await openVibe(page, "Your place");
   await expect(page.locator(".ritem")).toHaveCount(9);
   await expect(page.locator(".ritem").first()).toContainText("Four Barrel Coffee");
   await page.getByLabel("Search a place").fill("Dolores");
@@ -178,31 +180,50 @@ test("each card's backdrop has its own size, night starting larger", async ({ pa
   await expect(blob).toHaveAttribute("style", /scale\(0\.8\)/);
 });
 
-test("the backdrop blob re-forms when the pieces change", async ({ page }) => {
+test("changing pieces keeps the blob and re-picks the palette name", async ({ page }) => {
   await page.goto("/");
-  const blob = page.locator(".collage .blob path");
+  const blob = page.locator(".collage .blob path").first();
   const before = (await blob.getAttribute("d")) ?? "";
+  const chosen = page.locator(".phone").first().locator(".collage .pc");
+  const count = await chosen.count();
 
-  await page.getByRole("button", { name: "Add clothing items" }).click();
-  const sheet = page.getByRole("dialog", { name: "Add clothing items" });
-  await sheet.locator(".item.sel").first().click();
-  await sheet.getByRole("button", { name: "Put on the card" }).click();
+  // Rename the palette, then change the pieces: the name goes back to the top suggestion.
+  await openVibe(page, "The palette");
+  await page.locator(".namegrid").first().locator(".nameopt").last().click();
+  const renamed = (await page.locator(".palette-name").first().textContent()) ?? "";
 
-  await expect(blob).not.toHaveAttribute("d", before);
+  await page.getByRole("tab", { name: "Outfit", exact: true }).click();
+  await page.locator(".wardrobe .item.sel").first().click();
+  await expect(chosen).toHaveCount(count - 1);
+  await expect(blob).toHaveAttribute("d", before);
+
+  await openVibe(page, "The palette");
+  const top = (await page.locator(".namegrid .nameopt").first().textContent()) ?? "";
+  await expect(page.locator(".palette-name").first()).toHaveText(`“${top}”`);
+  expect(renamed).not.toBe(`“${top}”`);
 });
 
-test("pieces resize from Outfit and reset with the layout", async ({ page }) => {
+test("pieces start at 120% and reset back to it", async ({ page }) => {
   await page.goto("/");
-  const slider = page.getByRole("slider").first();
-  const scaled = page.locator('.collage .pc[style*="scale(1.5)"]');
-  // Retried: a fill that lands before hydration is reset by React.
+  const card = page.locator(".phone").first();
+  const pieces = card.locator(".collage .pc");
+  const atDefault = card.locator('.collage .pc[style*="scale(1.2)"]');
+  await expect(atDefault).toHaveCount(await pieces.count());
+
+  const piece = pieces.last();
   await expect(async () => {
-    await slider.fill("150");
-    await expect(scaled).toHaveCount(1, { timeout: 1_000 });
+    await piece.click();
+    await expect(piece.locator(".sel-box")).toBeVisible({ timeout: 1_000 });
   }).toPass();
+  const box = (await piece.locator(".rz-se").boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 40, box.y + 40, { steps: 5 });
+  await page.mouse.up();
+  await expect(atDefault).toHaveCount((await pieces.count()) - 1);
 
   await page.getByRole("button", { name: "Reset card layout" }).click();
-  await expect(page.locator('.collage .pc[style*="scale"]')).toHaveCount(0);
+  await expect(atDefault).toHaveCount(await pieces.count());
 });
 
 test("clicking a piece selects it, and a corner handle resizes it", async ({ page }) => {
@@ -286,7 +307,6 @@ test("a fit pic's pieces can be pulled onto the card", async ({ page }) => {
   // "Outfit" is the tab that starts open, so it needs no click.
   await page.getByRole("button", { name: "Use a fit pic" }).click();
   const tile = page.locator(".pg").first();
-  await tile.click({ position: { x: 4, y: 4 } });
   await tile.getByRole("button", { name: /^Use pieces from/ }).click();
   // The fixture fit pic detail carries three garments.
   await expect(page.locator(".collage .pc")).toHaveCount(3);
@@ -296,7 +316,6 @@ test("a fit pic itself can go on the card, and pieces switch it back", async ({ 
   await page.goto("/");
   await page.getByRole("button", { name: "Use a fit pic" }).click();
   const tile = page.locator(".pg").first();
-  await tile.click({ position: { x: 4, y: 4 } });
   await tile.getByRole("button", { name: /on the card$/ }).click();
 
   // The photo replaces the collage and the palette.
@@ -311,10 +330,8 @@ test("a fit pic itself can go on the card, and pieces switch it back", async ({ 
   await expect(card.locator(".collage .pc")).not.toHaveCount(0);
 
   // Pulling pieces from a fit pic also takes the photo off.
-  await tile.click({ position: { x: 4, y: 4 } });
   await tile.getByRole("button", { name: /on the card$/ }).click();
   await expect(card.locator(".fitphoto img")).toBeVisible();
-  await tile.click({ position: { x: 4, y: 4 } });
   await tile.getByRole("button", { name: /^Use pieces from/ }).click();
   await expect(card.locator(".fitphoto")).toHaveCount(0);
   await expect(card.locator(".collage .pc")).toHaveCount(3);

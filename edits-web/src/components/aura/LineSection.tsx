@@ -9,33 +9,39 @@ export function LineSection({
   lines,
   line,
   onChange,
-  onToast,
 }: {
   lines: Line[];
   line: string;
   onChange: (line: string) => void;
-  onToast: (message: string) => void;
 }) {
   const [own, setOwn] = useState("");
-
-  function applyOwn() {
-    const value = own.trim();
-    if (!value) {
-      onToast("Write a line first");
-      return;
-    }
-    onChange(value);
-    setOwn("");
-    onToast("Line updated");
-  }
+  const [search, setSearch] = useState("");
+  const query = search.trim().toLowerCase();
+  const matchingLines = lines.filter((entry) => entry.aura_text.toLowerCase().includes(query));
 
   return (
     <>
       <p className="hint">Pick a line. It goes at the top of the card.</p>
 
+      {lines.length > 0 && (
+        <div className="srch">
+          <input
+            type="search"
+            value={search}
+            placeholder="Search edit lines"
+            aria-label="Search edit lines"
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </div>
+      )}
+
       <div className="lines">
-        {lines.length ? null : <div className="empty-note">No lines in the bank yet.</div>}
-        {lines.map((entry) => (
+        {matchingLines.length === 0 && (
+          <p className="empty-note">
+            {lines.length === 0 ? "No lines in the bank yet." : "No matching edit lines."}
+          </p>
+        )}
+        {matchingLines.map((entry) => (
           <button
             key={entry.id}
             type="button"
@@ -57,19 +63,14 @@ export function LineSection({
           id="own-line"
           value={own}
           maxLength={MAX_LINE}
-          placeholder="Type a line…"
+          placeholder="Type a line — it goes straight on the card"
           aria-label="Write your own line"
-          onChange={(event) => setOwn(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              applyOwn();
-            }
+          onChange={(event) => {
+            // Applies as you type; clearing the box keeps the last line on the card.
+            setOwn(event.target.value);
+            if (event.target.value.trim()) onChange(event.target.value.trim());
           }}
         />
-        <button className="btn btn-brass" type="button" onClick={applyOwn}>
-          Use it
-        </button>
       </div>
       <div className="counter">{own.length}/{MAX_LINE}</div>
     </>

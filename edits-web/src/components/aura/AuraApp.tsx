@@ -10,10 +10,9 @@ import { HowToUse } from "./HowToUse";
 import { Library } from "./Library";
 import { LineSection } from "./LineSection";
 import { PaletteSection } from "./PaletteSection";
-import { PickerSheet } from "./PickerSheet";
-import { SearchList } from "./SearchList";
 import { SongSection } from "./SongSection";
 import { pickRandom, placeColors, placeImageUrl, type Line, type Place, type Song } from "./banks";
+import { SearchList } from "./SearchList";
 import { downloadCard } from "./download";
 import { classify } from "./garments";
 import { paletteNamesFor } from "./palette";
@@ -98,16 +97,57 @@ function initials(email: string | null) {
   return letters.toUpperCase();
 }
 
-type Tab = "fit" | "line" | "palette" | "song" | "place" | "day";
+type Tab = "fit" | "vibe" | "day";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "fit", label: "Outfit" },
-  { id: "line", label: "Line" },
-  { id: "palette", label: "Palette" },
-  { id: "song", label: "Song" },
-  { id: "place", label: "Place" },
+  { id: "vibe", label: "Vibe" },
   { id: "day", label: "Day" },
 ];
+
+/** The Vibe tab's sections, stacked as an accordion. */
+type VibeTab = "line" | "palette" | "song" | "place";
+
+const CHEVRON = (
+  <svg className="chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+    <path d="M6 9.5l6 6 6-6" />
+  </svg>
+);
+
+/**
+ * One row of the Vibe accordion: a numbered header showing the current choice,
+ * which opens to the picker. Opening one closes the others.
+ */
+function VibeSection({
+  id, num, title, value, open, onToggle, children,
+}: {
+  id: VibeTab;
+  num: number;
+  title: string;
+  value: string;
+  open: VibeTab | null;
+  onToggle: (id: VibeTab | null) => void;
+  children: React.ReactNode;
+}) {
+  const isOpen = open === id;
+  return (
+    <section className={`sec${isOpen ? " open" : ""}`}>
+      <button
+        type="button"
+        className="sec-h"
+        aria-expanded={isOpen}
+        aria-controls={`sec-${id}`}
+        onClick={() => onToggle(isOpen ? null : id)}
+      >
+        <span className="num">{num}</span>
+        <h3>{title}</h3>
+        <span className="val">{value}</span>
+        {CHEVRON}
+      </button>
+      {isOpen ? <div className="sec-b" id={`sec-${id}`}>{children}</div> : null}
+    </section>
+  );
+}
 
 const RAIL: { id: Screen; label: string; icon: React.ReactNode }[] = [
   {
@@ -161,8 +201,7 @@ export function AuraApp({
   const [active, setActive] = useState<CardKind>("day");
   const [screen, setScreen] = useState<Screen>("today");
   const [tab, setTab] = useState<Tab>("fit");
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [picked, setPicked] = useState<string[]>([]);
+  const [openVibe, setOpenVibe] = useState<VibeTab | null>("line");
   const [fullOpen, setFullOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -221,7 +260,7 @@ export function AuraApp({
           [active]: {
             ...target,
             pieces: capped.map((item) => item.id),
-            palName: names.includes(target.palName) ? target.palName : names[0],
+            palName: names[0],
             photo: null,
           },
         };
@@ -257,11 +296,6 @@ export function AuraApp({
     },
     [active],
   );
-
-  function openPicker() {
-    setPicked(card.pieces);
-    setSheetOpen(true);
-  }
 
   function shuffle() {
     const pool = Object.values(catalogue);
@@ -319,12 +353,11 @@ export function AuraApp({
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (sheetOpen) setSheetOpen(false);
-      else if (fullOpen) setFullOpen(false);
+      if (fullOpen) setFullOpen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [sheetOpen, fullOpen]);
+  }, [fullOpen]);
 
   useEffect(() => {
     document.body.style.overflow = fullOpen ? "hidden" : "";
@@ -497,53 +530,58 @@ export function AuraApp({
               {tab === "fit" ? (
                 <FitSection
                   items={items}
-                  layout={card.layout}
-                  onOpenPicker={openPicker}
-                  onResize={(id, size) => onLayoutChange(id, { s: size })}
+                  itemTypes={itemTypes}
+                  initialWardrobe={initialWardrobe}
+                  initialWardrobeFetchedAt={initialWardrobeFetchedAt}
                   onSetPieces={setPieces}
                   photo={card.photo}
                   onSetPhoto={(photo) => {
                     const names = paletteNamesFor(photo?.garments.length ? photo.garments : items);
-                    patch({ photo, palName: names.includes(card.palName) ? card.palName : names[0] });
+                    patch({ photo, palName: names[0] });
                   }}
                   onResetLayout={() => { patch({ layout: {} }); say("Layout reset"); }}
                   onToast={say}
                 />
               ) : null}
 
-              {tab === "line" ? (
-                <LineSection lines={lines} line={card.line} onChange={(line) => patch({ line })} onToast={say} />
-              ) : null}
-
-              {tab === "palette" ? (
-                <PaletteSection
-                  items={paletteItems} palName={card.palName}
-                  onChange={(palName) => patch({ palName })} onToast={say}
-                />
-              ) : null}
-
-              {tab === "song" ? (
-                <SongSection songs={songs} song={card.song} onChange={(song) => patch({ song })} />
-              ) : null}
-
-              {tab === "place" ? (
-                <SearchList
-                  options={places.map((place) => ({
-                    id: place.id,
-                    primary: place.place_name,
-                    secondary: `${place.category} · ${place.geography_display}`,
-                    colors: placeColors(place),
-                    imageUrl: placeImageUrl(place),
-                  }))}
-                  selectedId={card.place?.id ?? ""}
-                  placeholder="Search places"
-                  label="Search a place"
-                  emptyNote={(q) => q ? `No place matches “${q}”.` : "No places are available yet."}
-                  onSelect={(id) => {
-                    const place = places.find((entry) => entry.id === id);
-                    if (place) patch({ place });
-                  }}
-                />
+              {tab === "vibe" ? (
+                <div className="secs">
+                  <VibeSection id="line" num={1} title="The line" value={card.line ? `“${card.line}”` : "—"} open={openVibe} onToggle={setOpenVibe}>
+                    <LineSection lines={lines} line={card.line} onChange={(line) => patch({ line })} />
+                  </VibeSection>
+                  <VibeSection id="palette" num={2} title="The palette" value={card.palName} open={openVibe} onToggle={setOpenVibe}>
+                    <PaletteSection
+                      items={paletteItems} palName={card.palName}
+                      onChange={(palName) => patch({ palName })}
+                    />
+                  </VibeSection>
+                  <VibeSection
+                    id="song" num={3} title="Your soundtrack"
+                    value={card.song ? `${card.song.song_title} · ${card.song.artist_display}` : "—"}
+                    open={openVibe} onToggle={setOpenVibe}
+                  >
+                    <SongSection songs={songs} song={card.song} onChange={(song) => patch({ song })} />
+                  </VibeSection>
+                  <VibeSection id="place" num={4} title="Your place" value={card.place?.place_name ?? "—"} open={openVibe} onToggle={setOpenVibe}>
+                    <SearchList
+                      options={places.map((place) => ({
+                        id: place.id,
+                        primary: place.place_name,
+                        secondary: `${place.category} · ${place.geography_display}`,
+                        colors: placeColors(place),
+                        imageUrl: placeImageUrl(place),
+                      }))}
+                      selectedId={card.place?.id ?? ""}
+                      placeholder="Search places"
+                      label="Search a place"
+                      emptyNote={(q) => q ? `No place matches “${q}”.` : "No places are available yet."}
+                      onSelect={(id) => {
+                        const place = places.find((entry) => entry.id === id);
+                        if (place) patch({ place });
+                      }}
+                    />
+                  </VibeSection>
+                </div>
               ) : null}
 
               {tab === "day" ? (
@@ -558,7 +596,6 @@ export function AuraApp({
                   onBlobChange={(blob) => patch({ blob })}
                   blobSize={card.blobSize}
                   onBlobSizeChange={(blobSize) => patch({ blobSize })}
-                  onToast={say}
                 />
               ) : null}
               </div>
@@ -579,18 +616,6 @@ export function AuraApp({
           {screen === "help" ? <HowToUse /> : null}
         </div>
       </div>
-
-      <PickerSheet
-        open={sheetOpen}
-        picked={picked}
-        itemTypes={itemTypes}
-        initialWardrobe={initialWardrobe}
-        initialWardrobeFetchedAt={initialWardrobeFetchedAt}
-        onPick={setPicked}
-        onClose={() => setSheetOpen(false)}
-        onCommit={setPieces}
-        onToast={say}
-      />
 
       <div className={`fv${fullOpen ? " open" : ""}`} role="dialog" aria-label="Full screen card" aria-hidden={!fullOpen}>
         <span className="fv-mark">{which} card</span>

@@ -1,0 +1,65 @@
+.screen {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 2rem 1.25rem;
+  background: #f7f2ed;
+  color: #2d2627;
+  font-family: var(--font-inter), sans-serif;
+}
+
+.content {
+  width: min(100%, 27rem);
+  display: grid;
+  gap: 1rem;
+}
+
+.content h1 {
+  font-family: var(--font-dm-serif-display), Georgia, serif;
+  font-size: clamp(2rem, 8vw, 3rem);
+  line-height: 1.05;
+}
+
+.content a {
+  width: fit-content;
+  text-decoration: underline;
+}
+
+.form,
+.form label {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.form {
+  gap: 1rem;
+}
+
+.form input,
+.form button {
+  min-height: 2.75rem;
+  border-radius: 0.375rem;
+  padding: 0.6rem 0.75rem;
+}
+
+.form input {
+  width: 100%;
+  border: 1px solid #847473;
+  background: #fffdfb;
+}
+
+.form button {
+  background: #4f3038;
+  color: #fffdfb;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.form button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.error {
+  color: #962e46;
+}

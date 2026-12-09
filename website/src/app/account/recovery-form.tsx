@@ -9,12 +9,13 @@ type Step = "request" | "verify" | "update";
 const labels = { request: "Send reset link", verify: "Continue", update: "Save new password" };
 
 export function RecoveryForm({
-  project, step, hasRecovery,
+  basePath, step, hasRecovery,
 }: {
-  project: string;
+  basePath: string;
   step: Step;
   hasRecovery?: boolean;
 }) {
+  const action = `${basePath}/actions/${step}`;
   const [token, setToken] = useState<string | null>(null);
   const [state, setState] = useState<FormState>({});
   const [pending, setPending] = useState(false);
@@ -27,7 +28,7 @@ export function RecoveryForm({
     setPending(true);
     setState({});
     try {
-      const response = await fetch(`/account/${project}/actions/${step}`, {
+      const response = await fetch(action, {
         method: "POST",
         body: new FormData(form),
       });
@@ -62,7 +63,7 @@ export function RecoveryForm({
   return (
     <form
       method="post"
-      action={`/account/${project}/actions/${step}`}
+      action={action}
       onSubmit={submit}
       className={styles.form}
     >

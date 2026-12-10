@@ -3,6 +3,7 @@ import "server-only";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+import type { Project, RecoveryRoute } from "./recovery-routes";
 
 const projects = {
   testing: {
@@ -14,12 +15,6 @@ const projects = {
     key: () => process.env.LOOKBOOK_MVP_AUTH_PUBLIC_KEY,
   },
 };
-
-export type Project = keyof typeof projects;
-
-export function isProject(project: string): project is Project {
-  return project === "testing" || project === "mvp";
-}
 
 function publicKey(project: Project) {
   const config = projects[project];
@@ -64,13 +59,9 @@ function recoveryKey() {
   return value.length === 32 ? value : null;
 }
 
-function cookieName(project: Project) {
-  return `lookbook-${project}-recovery`;
-}
-
-function cookieOptions(project: Project) {
+function cookieOptions(route: RecoveryRoute) {
   return {
-    path: `/account/${project}`,
+    path: route.basePath,
     httpOnly: true,
     sameSite: "strict" as const,
     secure: process.env.NODE_ENV === "production",
@@ -78,7 +69,7 @@ function cookieOptions(project: Project) {
 }
 
 export async function storeRecovery(
-  project: Project,
+  route: RecoveryRoute,
   credentials: RecoveryCredentials & { expires_at?: number },
 ) {
   const key = recoveryKey();
@@ -88,7 +79,7 @@ export async function storeRecovery(
 
   const nonce = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key, nonce);
-  cipher.setAAD(Buffer.from(project));
+  cipher.setAAD(Buffer.from(route.project));
   const ciphertext = Buffer.concat([
     cipher.update(JSON.stringify({
       access_token: credentials.access_token,
@@ -101,20 +92,20 @@ export async function storeRecovery(
   if (value.length > 3800) return false;
 
   const jar = await cookies();
-  jar.set(cookieName(project), value, { ...cookieOptions(project), maxAge });
+  jar.set(route.cookieName, value, { ...cookieOptions(route), maxAge });
   return true;
 }
 
-export async function readRecovery(project: Project): Promise<RecoveryCredentials | null> {
+export async function readRecovery(route: RecoveryRoute): Promise<RecoveryCredentials | null> {
   const key = recoveryKey();
   const jar = await cookies();
-  const value = jar.get(cookieName(project))?.value;
+  const value = jar.get(route.cookieName)?.value;
   if (!key || !value || value.length > 3800) return null;
 
   try {
     const bytes = Buffer.from(value, "base64url");
     const decipher = createDecipheriv("aes-256-gcm", key, bytes.subarray(0, 12));
-    decipher.setAAD(Buffer.from(project));
+    decipher.setAAD(Buffer.from(route.project));
     decipher.setAuthTag(bytes.subarray(12, 28));
     const plaintext = Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]);
     const data = JSON.parse(plaintext.toString("utf8"));
@@ -128,7 +119,7 @@ export async function readRecovery(project: Project): Promise<RecoveryCredential
   }
 }
 
-export async function clearRecovery(project: Project) {
+export async function clearRecovery(route: RecoveryRoute) {
   const jar = await cookies();
-  jar.set(cookieName(project), "", { ...cookieOptions(project), maxAge: 0 });
+  jar.set(route.cookieName, "", { ...cookieOptions(route), maxAge: 0 });
 }

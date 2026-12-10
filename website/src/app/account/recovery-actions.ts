@@ -1,12 +1,12 @@
 import "server-only";
 import {
   clearRecovery,
-  isProject,
   readRecovery,
   recoveryClient,
   recoveryEnabled,
   storeRecovery,
 } from "./recovery-server";
+import type { RecoveryRoute } from "./recovery-routes";
 
 export type FormState = { error?: string; success?: string; next?: string };
 const unavailable = "Password recovery is unavailable right now. Try again later.";
@@ -17,22 +17,24 @@ function record(project: string, event: string) {
   console.info("[account-recovery]", project, event);
 }
 
-export async function sendResetLink(project: string, data: FormData): Promise<FormState> {
-  if (!isProject(project) || !recoveryEnabled(project)) return { error: unavailable };
+export async function sendResetLink(route: RecoveryRoute, data: FormData): Promise<FormState> {
+  const { project } = route;
+  if (!recoveryEnabled(project)) return { error: unavailable };
   const email = data.get("email");
   if (typeof email !== "string" || email.length > 254 || !/^[^\s@]+@[^\s@]+$/.test(email.trim())) {
     return { error: "Enter a valid email address." };
   }
 
   const { error } = await recoveryClient(project).auth.resetPasswordForEmail(email.trim(), {
-    redirectTo: `https://www.lookbook.inc/account/${project}/recovery`,
+    redirectTo: `https://www.lookbook.inc${route.linkPath}`,
   });
   record(project, error ? (error.status === 429 ? "send_rate_limited" : "send_failed") : "send_accepted");
   return { success: "If there’s an account with that email, you’ll receive a reset link. Allow a few minutes before requesting another." };
 }
 
-export async function verifyResetLink(project: string, data: FormData): Promise<FormState> {
-  if (!isProject(project) || !recoveryEnabled(project)) return { error: unavailable };
+export async function verifyResetLink(route: RecoveryRoute, data: FormData): Promise<FormState> {
+  const { project } = route;
+  if (!recoveryEnabled(project)) return { error: unavailable };
   const token = data.get("token");
   if (typeof token !== "string" || !token || token.length > 256) return { error: invalidLink };
 
@@ -42,18 +44,19 @@ export async function verifyResetLink(project: string, data: FormData): Promise<
     record(project, "verification_failed");
     return { error: invalidLink };
   }
-  if (!await storeRecovery(project, verified.session)) {
+  if (!await storeRecovery(route, verified.session)) {
     await client.auth.signOut({ scope: "local" });
     record(project, "session_failed");
     return { error: unavailable };
   }
   record(project, "verified");
-  return { next: `/account/${project}/update-password` };
+  return { next: `${route.basePath}/update-password` };
 }
 
-export async function setNewPassword(project: string, data: FormData): Promise<FormState> {
-  if (!isProject(project) || !recoveryEnabled(project)) return { error: unavailable };
-  const credentials = await readRecovery(project);
+export async function setNewPassword(route: RecoveryRoute, data: FormData): Promise<FormState> {
+  const { project } = route;
+  if (!recoveryEnabled(project)) return { error: unavailable };
+  const credentials = await readRecovery(route);
   if (!credentials) return { error: invalidSession };
 
   const password = data.get("password");
@@ -66,7 +69,7 @@ export async function setNewPassword(project: string, data: FormData): Promise<F
   const { error: sessionError } = await client.auth.setSession(credentials);
   if (sessionError) {
     if (sessionError.status && sessionError.status < 500) {
-      await clearRecovery(project);
+      await clearRecovery(route);
       return { error: invalidSession };
     }
     return { error: unavailable };
@@ -80,9 +83,9 @@ export async function setNewPassword(project: string, data: FormData): Promise<F
     return { error: "We couldn’t update your password. Try again or request a new reset email." };
   }
 
-  await clearRecovery(project);
+  await clearRecovery(route);
   const { error: signOutError } = await client.auth.signOut({ scope: "local" });
   if (signOutError) record(project, "session_revocation_failed");
   record(project, "updated");
-  return { success: "Password updated. Return to the Lookbook app to sign in with your new password." };
+  return { success: `Password updated. Return to ${route.appName} to sign in with your new password.` };
 }
